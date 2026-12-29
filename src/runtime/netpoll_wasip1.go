@@ -164,14 +164,14 @@ func pollIO(timeoutNs int64) {
 // runtime_netpoll_addwait is the linkname target used by package syscall
 // (and any future package using //go:linkname into runtime) to register
 // a wait on an FD without sharing the runtime's pollDesc / pollMode
-// types. The returned uintptr is an opaque pollDesc pointer; callers
-// must pass it back to runtime_netpoll_done.
+// types. The returned pointer is an opaque *pollDesc that callers must pass
+// back to runtime_netpoll_done. It is not a uintptr, so that the GC sees it.
 //
 // mode must be one of pollRead (1) or pollWrite (2).
 //
 //go:linkname runtime_netpoll_addwait
-func runtime_netpoll_addwait(fd uint32, mode uint8) uintptr {
-	return uintptr(unsafe.Pointer(netpollAddWait(fd, pollMode(mode))))
+func runtime_netpoll_addwait(fd uint32, mode uint8) unsafe.Pointer {
+	return unsafe.Pointer(netpollAddWait(fd, pollMode(mode)))
 }
 
 // runtime_netpoll_done is the linkname target used by package syscall to
@@ -180,11 +180,11 @@ func runtime_netpoll_addwait(fd uint32, mode uint8) uintptr {
 // waiter.
 //
 //go:linkname runtime_netpoll_done
-func runtime_netpoll_done(pd uintptr) {
-	if pd == 0 {
+func runtime_netpoll_done(pd unsafe.Pointer) {
+	if pd == nil {
 		return
 	}
-	netpollDone((*pollDesc)(unsafe.Pointer(pd)))
+	netpollDone((*pollDesc)(pd))
 }
 
 // runtime_netpoll_pdfired reports whether the given pollDesc has already
@@ -192,11 +192,11 @@ func runtime_netpoll_done(pd uintptr) {
 // by deadline-driven cancellation paths to avoid double-waking a task.
 //
 //go:linkname runtime_netpoll_pdfired
-func runtime_netpoll_pdfired(pd uintptr) bool {
-	if pd == 0 {
+func runtime_netpoll_pdfired(pd unsafe.Pointer) bool {
+	if pd == nil {
 		return true
 	}
-	return (*pollDesc)(unsafe.Pointer(pd)).fired
+	return (*pollDesc)(pd).fired
 }
 
 // runtime_netpoll_wake wakes the task parked on pd from outside the
@@ -207,11 +207,11 @@ func runtime_netpoll_pdfired(pd uintptr) bool {
 // wasip1 is single-threaded so we don't need atomic ops here.
 //
 //go:linkname runtime_netpoll_wake
-func runtime_netpoll_wake(pd uintptr) {
-	if pd == 0 {
+func runtime_netpoll_wake(pd unsafe.Pointer) {
+	if pd == nil {
 		return
 	}
-	p := (*pollDesc)(unsafe.Pointer(pd))
+	p := (*pollDesc)(pd)
 	if p.fired {
 		return
 	}

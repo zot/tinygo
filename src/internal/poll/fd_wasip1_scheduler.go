@@ -5,16 +5,17 @@ package poll
 import (
 	"internal/task"
 	"time"
+	"unsafe"
 )
 
 //go:linkname runtime_netpoll_addwait runtime.runtime_netpoll_addwait
-func runtime_netpoll_addwait(fd uint32, mode uint8) uintptr
+func runtime_netpoll_addwait(fd uint32, mode uint8) unsafe.Pointer
 
 //go:linkname runtime_netpoll_done runtime.runtime_netpoll_done
-func runtime_netpoll_done(pd uintptr)
+func runtime_netpoll_done(pd unsafe.Pointer)
 
 //go:linkname runtime_netpoll_wake runtime.runtime_netpoll_wake
-func runtime_netpoll_wake(pd uintptr)
+func runtime_netpoll_wake(pd unsafe.Pointer)
 
 func wait(fd int, mode uint8) error {
 	pd := runtime_netpoll_addwait(uint32(fd), mode)
