@@ -1370,12 +1370,11 @@ func ReadMemStats(m *MemStats) {
 	endBlock := endBlock
 	metadataEnd := unsafe.Add(metadataStart, (endBlock+(blocksPerStateByte-1))/blocksPerStateByte)
 	for meta := metadataStart; meta != metadataEnd; meta = unsafe.Add(meta, 1) {
-		// Since we are outside of a GC, nothing is marked.
-		// A bit in the low nibble implies a head.
-		// A bit in the high nibble implies a tail.
+		// A bit in the low nibble implies a head, or a marked manual allocation.
+		// A bit in only the high nibble implies a tail.
 		stateByte := *(*byte)(unsafe.Pointer(meta))
 		liveHeads += uintptr(count4LUT[stateByte&blockStateEach])
-		liveTails += uintptr(count4LUT[stateByte>>blocksPerStateByte])
+		liveTails += uintptr(count4LUT[stateByte>>blocksPerStateByte&^stateByte])
 	}
 
 	// Add heads and tails to count live blocks.

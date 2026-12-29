@@ -40,6 +40,15 @@ func TestGCSetBlockStates(t *testing.T) {
 	}
 }
 
+func TestReadMemStatsManual(t *testing.T) {
+	runtime.GC() // Leave free space so the measurement does not collect.
+	for _, blocks := range []int{1, 2, 9} {
+		if got, want := runtime.GCManualHeapInuse(blocks); got != want {
+			t.Errorf("HeapInuse grew by %d bytes for a manual object of %d blocks, want %d", got, blocks, want)
+		}
+	}
+}
+
 func BenchmarkGCStateFill(b *testing.B) {
 	for _, n := range stateFillSizes {
 		for _, each := range []bool{true, false} {
