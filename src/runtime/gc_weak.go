@@ -63,9 +63,14 @@ func registerWeakPointer(ptr unsafe.Pointer) unsafe.Pointer {
 func makeStrongFromWeak(u unsafe.Pointer) unsafe.Pointer {
 	gcLock.Lock()
 	enc := (*weakHandle)(u).ptr
-	gcLock.Unlock()
 	if enc == 0 {
+		gcLock.Unlock()
 		return nil
 	}
-	return unsafe.Pointer(^enc)
+	// The GC can't see enc. Decode it before another thread can start a cycle.
+	ptr := unsafe.Pointer(^enc)
+	KeepAlive(ptr)
+	gcLock.Unlock()
+	KeepAlive(ptr)
+	return ptr
 }
