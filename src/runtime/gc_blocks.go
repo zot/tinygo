@@ -730,7 +730,8 @@ func free(ptr unsafe.Pointer) {
 	}
 
 	// ptr must be the start of the object, so the block before it is no tail.
-	if firstBlock != 0 && (firstBlock-1).state() == blockStateTail {
+	// Below the sweep cursor, it can be the tail of a partly swept object.
+	if firstBlock != 0 && !(lazySweep && firstBlock == sweepCursor) && (firstBlock-1).state() == blockStateTail {
 		gcLock.Unlock()
 		runtimeFatal("free: invalid pointer")
 	}
