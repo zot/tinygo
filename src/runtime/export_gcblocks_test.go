@@ -84,3 +84,16 @@ func GCCheckSetBlockStates(maxBlocks int) (align, n, block int, ok bool) {
 	})
 	return
 }
+
+// GCManualHeapInuse returns how much HeapInuse grows for a manually allocated
+// object of the given number of blocks, and how much it should grow.
+func GCManualHeapInuse(blocks int) (got, want uint64) {
+	size := uintptr(blocks) * bytesPerBlock
+	m := new(MemStats)
+	ReadMemStats(m)
+	before := m.HeapInuse
+	ptr := allocManual(size - unsafe.Sizeof(objHeader{}))
+	ReadMemStats(m)
+	free(ptr)
+	return m.HeapInuse - before, uint64(size)
+}
