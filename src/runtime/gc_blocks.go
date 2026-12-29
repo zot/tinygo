@@ -239,6 +239,77 @@ func (b gcBlock) findHead() gcBlock {
 	return b
 }
 
+// largeObject is a range of blocks known to belong to one object. The last one
+// is the head.
+type largeObject struct {
+	low, head gcBlock
+}
+
+// Large objects found by the current mark phase, and the next entry to replace.
+var (
+	largeObjects    [8]largeObject
+	nextLargeObject uint8
+)
+
+// findHeadMarking is findHead for the mark phase. It remembers large objects,
+// because many pointers into one would each walk to its head again.
+func (b gcBlock) findHeadMarking() gcBlock {
+	const shortWalk = 64
+	head, found := b.walkTails(b + shortWalk)
+	if found {
+		return head
+	}
+
+	// Look for this object, or else for the first known one after it.
+	next := -1
+	for i := range largeObjects {
+		o := &largeObjects[i]
+		if head <= o.head && (next < 0 || o.head < largeObjects[next].head) {
+			next = i
+		}
+	}
+	limit := endBlock
+	if next >= 0 {
+		limit = largeObjects[next].low
+	}
+	if head < limit {
+		head, found = head.walkTails(limit)
+	}
+	if found || next < 0 {
+		largeObjects[nextLargeObject] = largeObject{b, head}
+		nextLargeObject = (nextLargeObject + 1) % uint8(len(largeObjects))
+		return head
+	}
+
+	// The walk reached blocks of a known object.
+	o := &largeObjects[next]
+	o.low = min(o.low, b)
+	return o.head
+}
+
+// walkTails goes from b to the head of its object. It stops at limit or a bit
+// later, and then returns false.
+func (b gcBlock) walkTails(limit gcBlock) (gcBlock, bool) {
+	for b < limit {
+		if end := b + blocksPerStateWord; end <= endBlock {
+			if w := stateWordBelow(end); w != nil && *w == stateWordAllTails {
+				b = end
+				continue
+			}
+		}
+		stateByte := b.stateByte()
+		if stateByte == blockStateByteAllTails {
+			b += blocksPerStateByte - (b % blocksPerStateByte)
+			continue
+		}
+		if b.stateFromByte(stateByte) != blockStateTail {
+			return b, true
+		}
+		b++
+	}
+	return b, false
+}
+
 // findStart returns the first block of the object whose head is b. Like
 // findHead, it skips a whole state word or byte of tails at a time.
 func (b gcBlock) findStart() gcBlock {
@@ -800,6 +871,11 @@ func runGC() (freeBytes uintptr) {
 	}
 	finishSweep()
 
+	if !baremetal {
+		// These blocks may hold other objects since the last cycle.
+		largeObjects = [len(largeObjects)]largeObject{}
+	}
+
 	// Mark phase: mark all reachable objects, recursively.
 	gcMarkReachable()
 
@@ -1045,7 +1121,13 @@ func markRoot(addr, root uintptr) {
 		// just a false positive.
 		return
 	}
-	head := block.findHead()
+	var head gcBlock
+	if baremetal {
+		// Small heaps don't need the extra code.
+		head = block.findHead()
+	} else {
+		head = block.findHeadMarking()
+	}
 
 	// Mark the object.
 	if head.state() == blockStateMark {
