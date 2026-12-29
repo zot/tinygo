@@ -15,10 +15,10 @@ const (
 )
 
 //go:linkname runtime_netpoll_addwait runtime.runtime_netpoll_addwait
-func runtime_netpoll_addwait(fd uint32, mode uint8) uintptr
+func runtime_netpoll_addwait(fd uint32, mode uint8) unsafe.Pointer
 
 //go:linkname runtime_netpoll_done runtime.runtime_netpoll_done
-func runtime_netpoll_done(pd uintptr)
+func runtime_netpoll_done(pd unsafe.Pointer)
 
 // readWritePark is the shared park-on-EAGAIN body for Read, Write, Pread,
 // Pwrite. The do() callback performs the underlying libc syscall and

@@ -43,3 +43,11 @@ func pollTestSetNonblock(sysfd int) error {
 	_, err = syscall.Fcntl(sysfd, syscall.F_SETFL, flags|syscall.O_NONBLOCK)
 	return err
 }
+
+// pollTestWaitWrite waits until sysfd is ready for writing, for at most d.
+//
+//go:linkname pollTestWaitWrite
+func pollTestWaitWrite(sysfd int, d time.Duration) error {
+	fd := &FD{Sysfd: sysfd}
+	return fd.parkUntil(pollModeWrite, time.Now().Add(d))
+}
