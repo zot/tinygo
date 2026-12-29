@@ -501,7 +501,10 @@ func dequeueFinalizer() (*finalizerEntry, unsafe.Pointer) {
 		}
 		objPtr = unsafe.Pointer(addr)
 	}
+	// Stop the compiler from decoding the pointer after the unlock.
+	KeepAlive(objPtr)
 	gcLock.Unlock()
+	KeepAlive(objPtr)
 	return n, objPtr
 }
 
