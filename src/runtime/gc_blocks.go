@@ -1558,6 +1558,9 @@ func SetFinalizer(obj any, finalizer any) {
 	}
 
 	registerFinalizer(uintptr(objPtr), finalizer)
+	// The table hides its pointer from the GC, so keep the object alive until
+	// it is registered.
+	KeepAlive(objPtr)
 }
 
 // poolGCCount is the number of collections so far, for sync.Pool.
