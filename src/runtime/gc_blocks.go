@@ -595,6 +595,7 @@ func alloc(size uintptr, layout unsafe.Pointer) unsafe.Pointer {
 	// Acquire a range of free blocks.
 	var ranGC bool
 	var grewHeap bool
+	var sweptEnd gcBlock // endBlock at the last collection
 	var pointer unsafe.Pointer
 	for {
 		pointer = popFreeRange(neededBlocks)
@@ -620,6 +621,7 @@ func alloc(size uintptr, layout unsafe.Pointer) unsafe.Pointer {
 
 		if !ranGC && gcInhibit == 0 {
 			// Run the collector and try again.
+			sweptEnd = endBlock
 			freeBytes := runGC()
 			ranGC = true
 			heapSize := uintptr(metadataStart) - heapStart
@@ -646,6 +648,12 @@ func alloc(size uintptr, layout unsafe.Pointer) unsafe.Pointer {
 			if gcStats || gcDebug {
 				print("gc: grew heap=", uint(heapEnd-heapStart), "\n")
 			}
+			continue
+		}
+
+		// Each growth adds a separate free range. Collect again to join them.
+		if !baremetal && ranGC && endBlock != sweptEnd {
+			ranGC = false
 			continue
 		}
 
